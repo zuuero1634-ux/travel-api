@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'
 import { read, write } from '../db.js'
 import { httpError } from '../errors.js'
+import jwt from 'jsonwebtoken'
 
 export async function register({ email, password }) {
   if (!String(email).includes('@')) throw httpError(400, 'email 格式不對')
@@ -15,4 +16,16 @@ export async function register({ email, password }) {
   const user = { id: crypto.randomUUID(), email, passwordHash }
   await write('users', [...users, user])
   return { id: user.id, email }
+}
+
+export async function login({ email, password }) {
+  const users = await read('users')
+  const user = users.find((u) => u.email === email)
+  const ok = user && (await bcrypt.compare(String(password), user.passwordHash))
+  if (!ok) throw httpError(401, 'email 或密碼錯誤')
+
+  const token = jwt.sign({ sub: user.id, email }, process.env.JWT_SECRET, {
+    expiresIn: '10s'
+  })
+  return { token }
 }
